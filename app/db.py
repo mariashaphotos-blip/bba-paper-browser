@@ -19,7 +19,23 @@ def load_config() -> dict[str, Any]:
 
 
 def database_configs() -> dict[str, dict[str, str]]:
-    return load_config()["paper_databases"]
+    config = load_config()
+    result: dict[str, dict[str, str]] = {}
+    if "database" in config:
+        result["general"] = {
+            "label": "Overview",
+            "url": _sync_mysql_url(config["database"]["url"]),
+        }
+    for key, value in config.get("paper_databases", {}).items():
+        result[key] = {
+            "label": value.get("label", key.replace("_", " ").title()),
+            "url": _sync_mysql_url(value["url"]),
+        }
+    return result
+
+
+def _sync_mysql_url(url: str) -> str:
+    return url.replace("mysql+aiomysql://", "mysql+pymysql://", 1)
 
 
 def get_engine(source: str) -> Engine:
@@ -39,4 +55,3 @@ def fetch_all(source: str, query: str, params: dict[str, Any] | None = None) -> 
 def fetch_one(source: str, query: str, params: dict[str, Any] | None = None) -> dict[str, Any] | None:
     rows = fetch_all(source, query, params)
     return rows[0] if rows else None
-
