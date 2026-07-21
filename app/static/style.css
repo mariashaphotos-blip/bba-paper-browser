@@ -130,12 +130,22 @@ h2 {
   min-width: min(520px, 100%);
 }
 
-.search input {
+.search input,
+.search select {
   border: 1px solid var(--line);
   border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.search input {
   flex: 1;
   min-width: 220px;
-  padding: 10px 12px;
+}
+
+.search select {
+  background: #fff;
+  color: var(--text);
+  min-width: 150px;
 }
 
 button,

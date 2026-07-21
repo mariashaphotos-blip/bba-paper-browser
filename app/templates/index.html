@@ -9,6 +9,11 @@
     </div>
     <form class="search" method="get" action="/">
       <input type="hidden" name="source" value="{{ current_source }}">
+      <select name="field" aria-label="Search field">
+        {% for value, label in search_fields.items() %}
+          <option value="{{ value }}" {% if field == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
       <input name="q" value="{{ query }}" placeholder="Search title, DOI, PMCID, PMID, journal">
       <button type="submit">Search</button>
     </form>
@@ -60,11 +65,11 @@
 
   <div class="pager">
     {% if page > 1 %}
-      <a href="/?source={{ current_source }}&q={{ query }}&page={{ page - 1 }}">Previous</a>
+      <a href="/?source={{ current_source }}&field={{ field }}&q={{ query }}&page={{ page - 1 }}">Previous</a>
     {% endif %}
     <span>Page {{ page }}</span>
     {% if papers|length == 25 %}
-      <a href="/?source={{ current_source }}&q={{ query }}&page={{ page + 1 }}">Next</a>
+      <a href="/?source={{ current_source }}&field={{ field }}&q={{ query }}&page={{ page + 1 }}">Next</a>
     {% endif %}
   </div>
 </section>

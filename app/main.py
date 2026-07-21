@@ -34,9 +34,19 @@ def index(
     request: Request,
     source: str = "general",
     q: str = "",
+    field: str = "all",
     page: int = Query(default=1, ge=1),
 ):
     source = source_or_404(source)
+    search_fields = {
+        "all": "All fields",
+        "title": "Title",
+        "journal": "Journal",
+        "identifier": "DOI / PMID / PMCID",
+    }
+    if field not in search_fields:
+        field = "all"
+
     page_size = 25
     offset = (page - 1) * page_size
     like = f"%{q.strip()}%"
@@ -44,15 +54,28 @@ def index(
     where = ""
     params: dict[str, object] = {"limit": page_size, "offset": offset}
     if q.strip():
-        where = """
-        where p.title like :like
-           or p.journal_name like :like
-           or exists (
-               select 1 from paper_identifiers pi
-               where pi.paper_id = p.id
-                 and pi.identifier_value_raw like :like
-           )
-        """
+        if field == "title":
+            where = "where p.title like :like"
+        elif field == "journal":
+            where = "where p.journal_name like :like"
+        elif field == "identifier":
+            where = """
+            where exists (
+                select 1 from paper_identifiers pi
+                where pi.paper_id = p.id
+                  and pi.identifier_value_raw like :like
+            )
+            """
+        else:
+            where = """
+            where p.title like :like
+               or p.journal_name like :like
+               or exists (
+                   select 1 from paper_identifiers pi
+                   where pi.paper_id = p.id
+                     and pi.identifier_value_raw like :like
+               )
+            """
         params["like"] = like
 
     error_message = None
@@ -96,6 +119,8 @@ def index(
             "sources": sources(),
             "current_source": source,
             "query": q,
+            "field": field,
+            "search_fields": search_fields,
             "page": page,
             "papers": papers,
             "error_message": error_message,
