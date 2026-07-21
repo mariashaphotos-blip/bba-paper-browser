@@ -19,6 +19,78 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
 
+ARTIFACT_LABELS = {
+    "full_text:jats_xml": ("Full text XML", "XML full text", "Machine-readable paper text"),
+    "full_text:pdf": ("Paper PDF", "PDF paper", "Human-readable paper"),
+    "supplement:archive": ("Supplementary material ZIP", "Supplement", "May contain tables, figures, or data files"),
+    "supplement:xlsx": ("Supplementary table XLSX", "Data table", "Spreadsheet attached to the paper"),
+    "supplement:xls": ("Supplementary table XLS", "Data table", "Spreadsheet attached to the paper"),
+    "supplement:csv": ("Supplementary table CSV", "Data table", "Table attached to the paper"),
+    "supplement:tsv": ("Supplementary table TSV", "Data table", "Table attached to the paper"),
+}
+
+
+def artifact_kind(artifact_type: object, source_format: object, file_name: object = None) -> tuple[str, str, str]:
+    artifact = str(artifact_type or "").lower()
+    fmt = str(source_format or "").lower()
+    name = str(file_name or "").lower()
+    suffix = Path(name).suffix.lower().lstrip(".")
+    normalized_format = fmt or suffix
+    key = f"{artifact}:{normalized_format}"
+
+    if key in ARTIFACT_LABELS:
+        return ARTIFACT_LABELS[key]
+    if normalized_format == "pdf" or name.endswith(".pdf"):
+        return ("Paper PDF", "PDF paper", "Human-readable paper")
+    if normalized_format in {"jats_xml", "xml"} or name.endswith(".xml"):
+        return ("Full text XML", "XML full text", "Machine-readable paper text")
+    if normalized_format in {"zip", "archive"} or name.endswith(".zip"):
+        return ("Supplementary material ZIP", "Supplement", "May contain tables, figures, or data files")
+    if normalized_format in {"xlsx", "xls", "csv", "tsv"} or suffix in {"xlsx", "xls", "csv", "tsv"}:
+        return (f"Supplementary table {normalized_format.upper()}", "Data table", "Table attached to the paper")
+    if artifact == "supplement":
+        return ("Supplementary file", "Supplement", "Additional file attached to the paper")
+    return ("Paper artifact", normalized_format.upper() or "File", "Recorded file or source link")
+
+
+def short_file_tags(raw_tags: object) -> str:
+    if not raw_tags:
+        return "None"
+    labels: list[str] = []
+    for raw in str(raw_tags).split("|"):
+        artifact, _, fmt = raw.partition(":")
+        _, badge, _ = artifact_kind(artifact.strip(), fmt.strip())
+        short = badge.split()[0].upper()
+        if badge == "XML full text":
+            short = "XML"
+        elif badge == "PDF paper":
+            short = "PDF"
+        elif badge == "Data table":
+            short = (fmt.strip() or "TABLE").upper()
+        elif badge == "Supplement":
+            short = "ZIP" if fmt.strip().lower() in {"archive", "zip"} else "SUPP"
+        if short not in labels:
+            labels.append(short)
+    return " + ".join(labels[:4])
+
+
+def match_label(paper: dict[str, object], q: str, field: str, search_fields: dict[str, str]) -> str:
+    if not q.strip():
+        return ""
+    if field != "all":
+        return search_fields[field]
+
+    needle = q.strip().lower()
+    matched: list[str] = []
+    if needle in str(paper.get("title") or "").lower():
+        matched.append("Title")
+    if needle in str(paper.get("journal_name") or "").lower():
+        matched.append("Journal")
+    if needle in str(paper.get("identifiers") or "").lower():
+        matched.append("DOI / PMID / PMCID")
+    return ", ".join(matched) or "All fields"
+
+
 def sources() -> dict[str, dict[str, str]]:
     return database_configs()
 
@@ -101,7 +173,13 @@ def index(
                   from paper_artifacts pa
                   join paper_versions pv on pv.id = pa.paper_version_id
                   where pv.paper_id = p.id
-                ) as artifact_count
+                ) as artifact_count,
+                (
+                  select group_concat(distinct concat(pa.artifact_type, ':', coalesce(pa.source_format, 'file')) separator '|')
+                  from paper_artifacts pa
+                  join paper_versions pv on pv.id = pa.paper_version_id
+                  where pv.paper_id = p.id
+                ) as artifact_formats
             from papers p
             {where}
             order by p.publication_year desc, p.created_at desc
@@ -109,6 +187,9 @@ def index(
             """,
             params,
         )
+        for paper in papers:
+            paper["artifact_summary"] = short_file_tags(paper.get("artifact_formats"))
+            paper["match_label"] = match_label(paper, q, field, search_fields)
     except Exception as exc:
         error_message = f"Could not connect to the selected database: {exc}"
 
@@ -188,6 +269,16 @@ def paper_detail(request: Request, paper_id: str, source: str = "general"):
         """,
         {"paper_id": paper_id},
     )
+    for artifact in artifacts:
+        title, badge, description = artifact_kind(
+            artifact.get("artifact_type"),
+            artifact.get("source_format"),
+            artifact.get("file_name"),
+        )
+        artifact["display_name"] = title
+        artifact["badge"] = badge
+        artifact["description"] = description
+        artifact["download_label"] = "Download file" if artifact.get("uri") else "Open source"
     metrics = fetch_all(
         source,
         """
@@ -253,6 +344,7 @@ def download_artifact(artifact_id: str, source: str = "general"):
                     path,
                     media_type=artifact.get("media_type") or "application/octet-stream",
                     filename=artifact.get("file_name") or path.name,
+                    headers={"Content-Disposition": f'attachment; filename="{artifact.get("file_name") or path.name}"'},
                 )
 
     if artifact.get("source_url"):

@@ -46,16 +46,22 @@
     {% for item in artifacts %}
       <div class="artifact">
         <div>
-          <strong>{{ item.file_name or item.source_format }}</strong>
+          <div class="artifact-heading">
+            <strong>{{ item.display_name }}</strong>
+            <span class="pill">{{ item.badge }}</span>
+          </div>
           <div class="muted small">
-            {{ item.artifact_type }} · {{ item.source_format }}
+            {{ item.description }}
             {% if item.size_bytes %} · {{ "%.2f"|format(item.size_bytes / 1024 / 1024) }} MB{% endif %}
+          </div>
+          <div class="muted small">
+            Original: {{ item.file_name or item.source_format or "source link" }}
           </div>
           {% if item.sha256 %}
             <div class="hash">{{ item.sha256 }}</div>
           {% endif %}
         </div>
-        <a class="button" href="/artifacts/{{ item.id }}/download?source={{ current_source }}">Download</a>
+        <a class="button" href="/artifacts/{{ item.id }}/download?source={{ current_source }}">{{ item.download_label }}</a>
       </div>
     {% else %}
       <p class="muted">No downloadable artifacts recorded.</p>
@@ -107,4 +113,3 @@
   {% endfor %}
 </section>
 {% endblock %}
-

@@ -47,12 +47,18 @@
               {% if paper.identifiers %}
                 <div class="muted small">{{ paper.identifiers }}</div>
               {% endif %}
+              {% if paper.match_label %}
+                <div class="match small">Matched in: {{ paper.match_label }}</div>
+              {% endif %}
             </td>
             <td>{{ paper.journal_name or "Unknown" }}</td>
             <td>{{ paper.publication_year or "" }}</td>
             <td><span class="pill">{{ paper.article_type }}</span></td>
             <td>{{ "Yes" if paper.is_open_access else "Unknown" }}</td>
-            <td>{{ paper.artifact_count }}</td>
+            <td>
+              <strong>{{ paper.artifact_summary }}</strong>
+              <div class="muted small">{{ paper.artifact_count }} file{% if paper.artifact_count != 1 %}s{% endif %}</div>
+            </td>
           </tr>
         {% else %}
           <tr>

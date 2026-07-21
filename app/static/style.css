@@ -212,6 +212,11 @@ th {
   font-size: 12px;
 }
 
+.match {
+  color: #4f46e5;
+  margin-top: 5px;
+}
+
 .pill,
 .chips span,
 .hero-meta span {
@@ -302,6 +307,14 @@ th {
   justify-content: space-between;
   gap: 16px;
   padding: 14px;
+}
+
+.artifact-heading {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
 }
 
 .hash {
