@@ -1,0 +1,24 @@
+{
+  "app": {
+    "title": "BBA Paper Browser"
+  },
+  "paper_databases": {
+    "general": {
+      "label": "General",
+      "url": "mysql+pymysql://root@localhost/bba?unix_socket=/run/mysqld/mysqld.sock&charset=utf8mb4"
+    },
+    "metabolomics": {
+      "label": "Metabolomics",
+      "url": "mysql+pymysql://root@localhost/bba_metabolomics?unix_socket=/run/mysqld/mysqld.sock&charset=utf8mb4"
+    },
+    "proteomics": {
+      "label": "Proteomics",
+      "url": "mysql+pymysql://root@localhost/bba_proteomics?unix_socket=/run/mysqld/mysqld.sock&charset=utf8mb4"
+    },
+    "transcriptomics": {
+      "label": "Transcriptomics",
+      "url": "mysql+pymysql://root@localhost/bba_transcriptomics?unix_socket=/run/mysqld/mysqld.sock&charset=utf8mb4"
+    }
+  }
+}
+

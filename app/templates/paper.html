@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block content %}
+<a class="back-link" href="/?source={{ current_source }}">Back to list</a>
+
+<section class="paper-hero">
+  <div>
+    <h1>{{ paper.title }}</h1>
+    <p>{{ paper.journal_name or "Unknown journal" }}{% if paper.publication_year %} · {{ paper.publication_year }}{% endif %}</p>
+  </div>
+  <div class="hero-meta">
+    <span>{{ paper.article_type }}</span>
+    <span>{{ "Open access" if paper.is_open_access else "OA unknown" }}</span>
+    <span>{{ "Retracted" if paper.is_retracted else "Not retracted" }}</span>
+  </div>
+</section>
+
+<section class="grid">
+  <article class="card span-2">
+    <h2>Identifiers</h2>
+    <div class="chips">
+      {% for item in identifiers %}
+        <span>{{ item.identifier_type }}: {{ item.identifier_value_raw }}</span>
+      {% else %}
+        <p class="muted">No identifiers recorded.</p>
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="card">
+    <h2>Versions</h2>
+    {% for item in versions %}
+      <div class="stack-item">
+        <strong>v{{ item.version_number }}</strong>
+        <div class="muted small">{{ item.source_format or "unknown format" }} · {{ item.parse_status }}</div>
+      </div>
+    {% else %}
+      <p class="muted">No versions recorded.</p>
+    {% endfor %}
+  </article>
+</section>
+
+<section class="card">
+  <h2>Downloads</h2>
+  <div class="artifact-list">
+    {% for item in artifacts %}
+      <div class="artifact">
+        <div>
+          <strong>{{ item.file_name or item.source_format }}</strong>
+          <div class="muted small">
+            {{ item.artifact_type }} · {{ item.source_format }}
+            {% if item.size_bytes %} · {{ "%.2f"|format(item.size_bytes / 1024 / 1024) }} MB{% endif %}
+          </div>
+          {% if item.sha256 %}
+            <div class="hash">{{ item.sha256 }}</div>
+          {% endif %}
+        </div>
+        <a class="button" href="/artifacts/{{ item.id }}/download?source={{ current_source }}">Download</a>
+      </div>
+    {% else %}
+      <p class="muted">No downloadable artifacts recorded.</p>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="grid">
+  <article class="card">
+    <h2>Authors</h2>
+    {% for item in authors %}
+      <div class="stack-item">
+        <strong>{{ item.author_order }}. {{ item.name_raw or item.full_name }}</strong>
+        {% if item.orcid %}
+          <div class="muted small">ORCID: {{ item.orcid }}</div>
+        {% endif %}
+      </div>
+    {% else %}
+      <p class="muted">No authors recorded.</p>
+    {% endfor %}
+  </article>
+
+  <article class="card">
+    <h2>Metric Snapshots</h2>
+    {% for item in metrics %}
+      <div class="stack-item">
+        <strong>{{ item.metric_name }}</strong>
+        <div class="muted small">
+          {{ item.numeric_value or item.text_value or item.retrieval_status }}
+          · {{ item.source_name }}
+          {% if item.metric_year %} · {{ item.metric_year }}{% endif %}
+        </div>
+      </div>
+    {% else %}
+      <p class="muted">No metrics recorded.</p>
+    {% endfor %}
+  </article>
+</section>
+
+<section class="card">
+  <h2>Sections</h2>
+  {% for item in sections %}
+    <details>
+      <summary>{{ item.heading_raw or item.section_type }}</summary>
+      <p>{{ item.preview }}</p>
+    </details>
+  {% else %}
+    <p class="muted">No sections recorded.</p>
+  {% endfor %}
+</section>
+{% endblock %}
+

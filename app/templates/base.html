@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BBA Paper Browser</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <a class="brand" href="/?source={{ current_source }}">BBA Paper Browser</a>
+      <p class="subtitle">Read-only access to structured paper data and downloadable artifacts.</p>
+    </div>
+    <nav class="source-tabs" aria-label="Data source">
+      {% for key, cfg in sources.items() %}
+        <a class="{% if key == current_source %}active{% endif %}" href="/?source={{ key }}">{{ cfg.label }}</a>
+      {% endfor %}
+    </nav>
+  </header>
+  <main class="page">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
+

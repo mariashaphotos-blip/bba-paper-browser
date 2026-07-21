@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h1>{{ sources[current_source].label }} Papers</h1>
+      <p>Browse papers, identifiers, and available files from the selected database.</p>
+    </div>
+    <form class="search" method="get" action="/">
+      <input type="hidden" name="source" value="{{ current_source }}">
+      <input name="q" value="{{ query }}" placeholder="Search title, DOI, PMCID, PMID, journal">
+      <button type="submit">Search</button>
+    </form>
+  </div>
+
+  {% if error_message %}
+    <div class="notice">
+      <strong>Database connection unavailable.</strong>
+      <p>{{ error_message }}</p>
+      <p>This usually means the app is running outside the BBA server or the local config needs to be adjusted.</p>
+    </div>
+  {% endif %}
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Journal</th>
+          <th>Year</th>
+          <th>Type</th>
+          <th>OA</th>
+          <th>Files</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for paper in papers %}
+          <tr>
+            <td>
+              <a class="paper-title" href="/papers/{{ paper.id }}?source={{ current_source }}">{{ paper.title }}</a>
+              {% if paper.identifiers %}
+                <div class="muted small">{{ paper.identifiers }}</div>
+              {% endif %}
+            </td>
+            <td>{{ paper.journal_name or "Unknown" }}</td>
+            <td>{{ paper.publication_year or "" }}</td>
+            <td><span class="pill">{{ paper.article_type }}</span></td>
+            <td>{{ "Yes" if paper.is_open_access else "Unknown" }}</td>
+            <td>{{ paper.artifact_count }}</td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="6" class="empty">No papers found.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pager">
+    {% if page > 1 %}
+      <a href="/?source={{ current_source }}&q={{ query }}&page={{ page - 1 }}">Previous</a>
+    {% endif %}
+    <span>Page {{ page }}</span>
+    {% if papers|length == 25 %}
+      <a href="/?source={{ current_source }}&q={{ query }}&page={{ page + 1 }}">Next</a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
