@@ -42,7 +42,7 @@
       <tbody>
         {% for paper in papers %}
           <tr>
-            <td>
+            <td data-label="Title">
               <a class="paper-title" href="/papers/{{ paper.id }}?source={{ current_source }}">{{ paper.title }}</a>
               {% if paper.identifiers %}
                 <div class="muted small">{{ paper.identifiers }}</div>
@@ -51,11 +51,11 @@
                 <div class="match small">Matched in: {{ paper.match_label }}</div>
               {% endif %}
             </td>
-            <td>{{ paper.journal_name or "Unknown" }}</td>
-            <td>{{ paper.publication_year or "" }}</td>
-            <td><span class="pill">{{ paper.article_type }}</span></td>
-            <td>{{ "Yes" if paper.is_open_access else "Unknown" }}</td>
-            <td>
+            <td data-label="Journal">{{ paper.journal_name or "Unknown" }}</td>
+            <td data-label="Year">{{ paper.publication_year or "" }}</td>
+            <td data-label="Type"><span class="pill">{{ paper.article_type }}</span></td>
+            <td data-label="OA">{{ "Yes" if paper.is_open_access else "Unknown" }}</td>
+            <td data-label="Files">
               <strong>{{ paper.artifact_summary }}</strong>
               <div class="muted small">{{ paper.artifact_count }} file{% if paper.artifact_count != 1 %}s{% endif %}</div>
             </td>
