@@ -3,6 +3,11 @@
     "title": "BBA Paper Browser",
     "access_password": ""
   },
+  "ai_chat": {
+    "base_url": "https://api.deepseek.com",
+    "model": "deepseek-v4-flash",
+    "api_key": ""
+  },
   "paper_databases": {
     "general": {
       "label": "General",

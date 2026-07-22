@@ -16,6 +16,7 @@
       {% for key, cfg in sources.items() %}
         <a class="{% if key == current_source %}active{% endif %}" href="/?source={{ key }}">{{ cfg.label }}</a>
       {% endfor %}
+      <a class="{% if request.url.path == '/chat' %}active{% endif %}" href="/chat">AI Chat</a>
     </nav>
   </header>
   <main class="page">
@@ -23,4 +24,3 @@
   </main>
 </body>
 </html>
-

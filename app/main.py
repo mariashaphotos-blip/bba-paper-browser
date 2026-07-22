@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 import base64
+import json
 import os
+import re
 import secrets
+import urllib.error
+import urllib.request
 from pathlib import Path
 from urllib.parse import urlencode, urlparse
 
@@ -126,6 +130,214 @@ def safe_return_to(value: str, fallback_source: str) -> str:
     if value.startswith("/") and not value.startswith("//"):
         return value
     return f"/?source={fallback_source}"
+
+
+def chat_config() -> dict[str, str]:
+    config = load_config().get("ai_chat", {})
+    return {
+        "api_key": os.environ.get("DEEPSEEK_API_KEY") or config.get("api_key", ""),
+        "base_url": os.environ.get("DEEPSEEK_BASE_URL") or config.get("base_url", "https://api.deepseek.com"),
+        "model": os.environ.get("DEEPSEEK_MODEL") or config.get("model", "deepseek-v4-flash"),
+    }
+
+
+def question_terms(question: str) -> list[str]:
+    terms = [term.lower() for term in re.findall(r"[A-Za-z0-9_.:/-]{4,}", question)]
+    seen: list[str] = []
+    for term in terms:
+        if term not in seen:
+            seen.append(term)
+    return seen[:6]
+
+
+def context_sources(selected_source: str) -> list[str]:
+    available = sources()
+    if selected_source == "all":
+        return list(available)
+    if selected_source in available:
+        return [selected_source]
+    raise HTTPException(status_code=404, detail="Unknown data source")
+
+
+def retrieve_chat_context(question: str, selected_source: str) -> list[dict[str, object]]:
+    terms = question_terms(question)
+    if not terms:
+        return []
+
+    results: list[dict[str, object]] = []
+    conditions = []
+    params: dict[str, object] = {"limit": 5}
+    for index, term in enumerate(terms):
+        key = f"term{index}"
+        params[key] = f"%{term}%"
+        conditions.append(
+            f"""
+            lower(coalesce(p.title, '')) like :{key}
+            or lower(coalesce(p.journal_name, '')) like :{key}
+            or exists (
+                select 1 from paper_identifiers pi
+                where pi.paper_id = p.id
+                  and lower(coalesce(pi.identifier_value_raw, '')) like :{key}
+            )
+            or exists (
+                select 1 from paper_versions pv
+                join paper_sections ps on ps.paper_version_id = pv.id
+                where pv.paper_id = p.id
+                  and lower(coalesce(ps.text, '')) like :{key}
+            )
+            """
+        )
+    where = " or ".join(f"({condition})" for condition in conditions)
+
+    for source in context_sources(selected_source):
+        try:
+            rows = fetch_all(
+                source,
+                f"""
+                select
+                    p.id,
+                    p.title,
+                    p.journal_name,
+                    p.publication_year,
+                    p.article_type,
+                    (
+                      select group_concat(concat(pi.identifier_type, ':', pi.identifier_value_raw) separator ' | ')
+                      from paper_identifiers pi
+                      where pi.paper_id = p.id
+                    ) as identifiers,
+                    (
+                      select group_concat(concat(ps.section_type, ': ', left(ps.text, 650)) separator '\\n---\\n')
+                      from paper_versions pv
+                      join paper_sections ps on ps.paper_version_id = pv.id
+                      where pv.paper_id = p.id
+                      order by ps.section_order
+                      limit 4
+                    ) as section_context
+                from papers p
+                where {where}
+                order by p.publication_year desc, p.created_at desc
+                limit :limit
+                """,
+                params,
+            )
+            for row in rows:
+                row["source"] = source
+                results.append(row)
+        except Exception:
+            continue
+    return results[:10]
+
+
+def build_context_text(context: list[dict[str, object]]) -> str:
+    blocks: list[str] = []
+    for index, item in enumerate(context, 1):
+        blocks.append(
+            "\n".join(
+                [
+                    f"[{index}] source={item.get('source')}",
+                    f"title={item.get('title')}",
+                    f"journal={item.get('journal_name')}",
+                    f"year={item.get('publication_year')}",
+                    f"type={item.get('article_type')}",
+                    f"identifiers={item.get('identifiers') or 'none'}",
+                    f"stored_sections={item.get('section_context') or 'none'}",
+                ]
+            )
+        )
+    return "\n\n".join(blocks)
+
+
+def refusal_payload(question: str, reason: str, context: list[dict[str, object]] | None = None) -> dict[str, object]:
+    return {
+        "status": "not_answered",
+        "answer": None,
+        "reason": reason,
+        "question": question,
+        "used_sources": [
+            {
+                "source": item.get("source"),
+                "title": item.get("title"),
+                "identifiers": item.get("identifiers"),
+            }
+            for item in (context or [])
+        ],
+    }
+
+
+def call_deepseek(question: str, context: list[dict[str, object]]) -> dict[str, object]:
+    config = chat_config()
+    if not config["api_key"]:
+        return refusal_payload(
+            question,
+            "DeepSeek is not configured. Set DEEPSEEK_API_KEY on the server to enable AI answers.",
+            context,
+        )
+
+    prompt = {
+        "task": "Answer the user's question only using the provided BBA paper-browser context.",
+        "rules": [
+            "Do not use outside knowledge.",
+            "Do not invent facts.",
+            "If the context does not contain enough information, set status to not_enough_information and answer to null.",
+            "Return valid JSON only. Do not wrap it in Markdown.",
+        ],
+        "required_output_style": {
+            "status": "answered | not_enough_information",
+            "answer": "string or null",
+            "evidence": ["short quotes or section references from the provided context"],
+            "confidence": "low | medium | high",
+            "limitations": ["missing information or uncertainty"],
+            "used_sources": ["paper titles or identifiers used"],
+        },
+        "question": question,
+        "context": build_context_text(context),
+    }
+    body = {
+        "model": config["model"],
+        "messages": [
+            {
+                "role": "system",
+                "content": "You are a cautious scientific assistant. You must answer only from provided context and output JSON only.",
+            },
+            {"role": "user", "content": json.dumps(prompt, ensure_ascii=False)},
+        ],
+        "response_format": {"type": "json_object"},
+        "stream": False,
+    }
+    request = urllib.request.Request(
+        url=config["base_url"].rstrip("/") + "/chat/completions",
+        data=json.dumps(body).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {config['api_key']}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=45) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+            content = payload["choices"][0]["message"]["content"]
+    except urllib.error.HTTPError as exc:
+        return refusal_payload(question, f"DeepSeek API returned HTTP {exc.code}.", context)
+    except Exception as exc:
+        return refusal_payload(question, f"DeepSeek request failed: {exc}", context)
+
+    cleaned = content.strip()
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+        cleaned = re.sub(r"\s*```$", "", cleaned)
+    try:
+        parsed = json.loads(cleaned)
+        if isinstance(parsed, dict):
+            return parsed
+    except json.JSONDecodeError:
+        pass
+    return {
+        "status": "invalid_json",
+        "answer": None,
+        "reason": "The model did not return valid JSON.",
+        "raw_output": content,
+    }
 
 
 def sources() -> dict[str, dict[str, str]]:
@@ -413,3 +625,37 @@ def download_artifact(artifact_id: str, source: str = "general"):
         return RedirectResponse(str(artifact["source_url"]))
 
     raise HTTPException(status_code=404, detail="No downloadable file location")
+
+
+@app.get("/chat")
+def chat(request: Request, question: str = "", source: str = "all"):
+    selected_sources = context_sources(source)
+    context: list[dict[str, object]] = []
+    answer: dict[str, object] | None = None
+    formatted_answer = ""
+
+    if question.strip():
+        context = retrieve_chat_context(question, source)
+        if not context:
+            answer = refusal_payload(
+                question,
+                "No matching stored paper content was found. The chat is restricted to existing database content.",
+            )
+        else:
+            answer = call_deepseek(question, context)
+        formatted_answer = json.dumps(answer, ensure_ascii=False, indent=2)
+
+    return templates.TemplateResponse(
+        "chat.html",
+        {
+            "request": request,
+            "sources": sources(),
+            "current_source": source,
+            "selected_sources": selected_sources,
+            "question": question,
+            "answer": answer,
+            "formatted_answer": formatted_answer,
+            "context": context,
+            "chat_configured": bool(chat_config()["api_key"]),
+        },
+    )

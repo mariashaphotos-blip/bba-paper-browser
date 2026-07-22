@@ -144,10 +144,28 @@ h2 {
   min-width: min(520px, 100%);
 }
 
+.chat-form {
+  display: grid;
+  gap: 14px;
+  padding: 20px 24px 24px;
+}
+
+.chat-form label {
+  color: var(--muted);
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
 .search input,
-.search select {
+.search select,
+.chat-form select,
+.chat-form textarea {
   border: 1px solid var(--line);
   border-radius: 8px;
+  color: var(--text);
+  font: inherit;
   padding: 10px 12px;
 }
 
@@ -352,6 +370,19 @@ th {
   font-size: 11px;
   margin-top: 4px;
   overflow-wrap: anywhere;
+}
+
+.json-output {
+  background: #0f172a;
+  border-radius: 8px;
+  color: #e5eefc;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+  overflow-x: auto;
+  padding: 14px;
+  white-space: pre-wrap;
 }
 
 details {

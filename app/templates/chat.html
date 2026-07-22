@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h1>AI Chat Practice</h1>
+      <p>Ask questions across the stored BBA paper databases. The assistant is restricted to existing database content and must return JSON.</p>
+      <p class="summary">
+        {% if chat_configured %}
+          DeepSeek is configured.
+        {% else %}
+          DeepSeek is not configured yet. The page will still retrieve stored context and return a safe JSON refusal.
+        {% endif %}
+      </p>
+    </div>
+  </div>
+
+  <form class="chat-form" method="get" action="/chat">
+    <label>
+      Search scope
+      <select name="source">
+        <option value="all" {% if current_source == "all" %}selected{% endif %}>All sources</option>
+        {% for key, cfg in sources.items() %}
+          <option value="{{ key }}" {% if current_source == key %}selected{% endif %}>{{ cfg.label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      Question
+      <textarea name="question" rows="4" placeholder="Example: Which papers mention spatial transcriptomics and what evidence is stored?">{{ question }}</textarea>
+    </label>
+    <button type="submit">Ask AI</button>
+  </form>
+</section>
+
+{% if formatted_answer %}
+  <section class="card">
+    <h2>JSON answer</h2>
+    <pre class="json-output">{{ formatted_answer }}</pre>
+  </section>
+{% endif %}
+
+{% if context %}
+  <section class="card">
+    <h2>Retrieved stored context</h2>
+    <p class="section-help">These are the database records sent to the model. If the answer is not supported here, the model should refuse.</p>
+    {% for item in context %}
+      <div class="stack-item">
+        <strong>{{ item.title }}</strong>
+        <div class="muted small">
+          {{ item.source }} · {{ item.journal_name or "Unknown journal" }}{% if item.publication_year %} · {{ item.publication_year }}{% endif %}
+        </div>
+        {% if item.identifiers %}
+          <div class="muted small">{{ item.identifiers }}</div>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </section>
+{% endif %}
+{% endblock %}
