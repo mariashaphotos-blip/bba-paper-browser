@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import base64
+import os
+import secrets
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
@@ -17,6 +20,34 @@ app = FastAPI(title=load_config().get("app", {}).get("title", "BBA Paper Browser
 BASE_DIR = Path(__file__).resolve().parent
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
+
+
+def access_password() -> str:
+    config = load_config()
+    return os.environ.get("BBA_BROWSER_PASSWORD") or config.get("app", {}).get("access_password", "")
+
+
+@app.middleware("http")
+async def require_password(request: Request, call_next):
+    password = access_password()
+    if not password:
+        return await call_next(request)
+
+    auth_header = request.headers.get("authorization", "")
+    if auth_header.lower().startswith("basic "):
+        try:
+            decoded = base64.b64decode(auth_header.split(" ", 1)[1]).decode("utf-8")
+            _, _, provided_password = decoded.partition(":")
+            if secrets.compare_digest(provided_password, password):
+                return await call_next(request)
+        except Exception:
+            pass
+
+    return PlainTextResponse(
+        "BBA Paper Browser requires an access password.",
+        status_code=401,
+        headers={"WWW-Authenticate": 'Basic realm="BBA Paper Browser"'},
+    )
 
 
 ARTIFACT_LABELS = {
@@ -91,6 +122,12 @@ def match_label(paper: dict[str, object], q: str, field: str, search_fields: dic
     return ", ".join(matched) or "All fields"
 
 
+def safe_return_to(value: str, fallback_source: str) -> str:
+    if value.startswith("/") and not value.startswith("//"):
+        return value
+    return f"/?source={fallback_source}"
+
+
 def sources() -> dict[str, dict[str, str]]:
     return database_configs()
 
@@ -152,7 +189,27 @@ def index(
 
     error_message = None
     papers = []
+    total_count = 0
+    result_count = 0
+    list_url = "/?" + urlencode({"source": source, "field": field, "q": q, "page": page})
     try:
+        count_params = {"like": like} if q.strip() else {}
+        total_count_row = fetch_one(
+            source,
+            "select count(*) as count from papers",
+            {},
+        )
+        result_count_row = fetch_one(
+            source,
+            f"""
+            select count(*) as count
+            from papers p
+            {where}
+            """,
+            count_params,
+        )
+        total_count = int(total_count_row["count"]) if total_count_row else 0
+        result_count = int(result_count_row["count"]) if result_count_row else 0
         papers = fetch_all(
             source,
             f"""
@@ -202,6 +259,9 @@ def index(
             "query": q,
             "field": field,
             "search_fields": search_fields,
+            "total_count": total_count,
+            "result_count": result_count,
+            "list_url": list_url,
             "page": page,
             "papers": papers,
             "error_message": error_message,
@@ -210,8 +270,9 @@ def index(
 
 
 @app.get("/papers/{paper_id}")
-def paper_detail(request: Request, paper_id: str, source: str = "general"):
+def paper_detail(request: Request, paper_id: str, source: str = "general", return_to: str = ""):
     source = source_or_404(source)
+    return_to = safe_return_to(return_to, source)
     paper = fetch_one(
         source,
         """
@@ -309,6 +370,7 @@ def paper_detail(request: Request, paper_id: str, source: str = "general"):
             "request": request,
             "sources": sources(),
             "current_source": source,
+            "return_to": return_to,
             "paper": paper,
             "identifiers": identifiers,
             "authors": authors,

@@ -32,3 +32,5 @@ Do not commit `config.json`. It may contain server paths or credentials.
 
 Use `config.example.json` as the public template.
 
+Optional access protection can be enabled with the `BBA_BROWSER_PASSWORD`
+environment variable. Keep the real password on the server, not in GitHub.

@@ -6,6 +6,13 @@
     <div>
       <h1>{{ sources[current_source].label }} Papers</h1>
       <p>Browse papers, identifiers, and available files from the selected database.</p>
+      <p class="summary">
+        {% if query %}
+          Showing {{ papers|length }} of {{ result_count }} matched papers · {{ total_count }} total in this source
+        {% else %}
+          Showing {{ papers|length }} of {{ total_count }} papers in this source
+        {% endif %}
+      </p>
     </div>
     <form class="search" method="get" action="/">
       <input type="hidden" name="source" value="{{ current_source }}">
@@ -43,7 +50,7 @@
         {% for paper in papers %}
           <tr>
             <td data-label="Title">
-              <a class="paper-title" href="/papers/{{ paper.id }}?source={{ current_source }}">{{ paper.title }}</a>
+              <a class="paper-title" href="/papers/{{ paper.id }}?source={{ current_source }}&return_to={{ list_url|urlencode }}">{{ paper.title }}</a>
               {% if paper.identifiers %}
                 <div class="muted small">{{ paper.identifiers }}</div>
               {% endif %}

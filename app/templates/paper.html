@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-<a class="back-link" href="/?source={{ current_source }}">Back to list</a>
+<a class="back-link" href="{{ return_to }}">Back to search results</a>
 
 <section class="paper-hero">
   <div>
@@ -20,7 +20,10 @@
     <h2>Identifiers</h2>
     <div class="chips">
       {% for item in identifiers %}
-        <span>{{ item.identifier_type }}: {{ item.identifier_value_raw }}</span>
+        <span class="copy-chip">
+          {{ item.identifier_type }}: {{ item.identifier_value_raw }}
+          <button type="button" class="copy-btn" data-copy="{{ item.identifier_value_raw }}">Copy</button>
+        </span>
       {% else %}
         <p class="muted">No identifiers recorded.</p>
       {% endfor %}
@@ -42,6 +45,9 @@
 
 <section class="card">
   <h2>Downloads</h2>
+  <p class="section-help">
+    XML is structured full text for machine parsing. ZIP and spreadsheet files are supplementary materials and may contain tables, figures, or source data.
+  </p>
   <div class="artifact-list">
     {% for item in artifacts %}
       <div class="artifact">
@@ -112,4 +118,32 @@
     <p class="muted">No sections recorded.</p>
   {% endfor %}
 </section>
+
+<script>
+  document.querySelectorAll("[data-copy]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const value = button.dataset.copy || "";
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(value);
+        } else {
+          const textArea = document.createElement("textarea");
+          textArea.value = value;
+          textArea.style.position = "fixed";
+          textArea.style.left = "-9999px";
+          document.body.appendChild(textArea);
+          textArea.focus();
+          textArea.select();
+          document.execCommand("copy");
+          document.body.removeChild(textArea);
+        }
+        const original = button.textContent;
+        button.textContent = "Copied";
+        setTimeout(() => { button.textContent = original; }, 1200);
+      } catch {
+        button.textContent = "Copy failed";
+      }
+    });
+  });
+</script>
 {% endblock %}

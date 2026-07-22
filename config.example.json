@@ -1,6 +1,7 @@
 {
   "app": {
-    "title": "BBA Paper Browser"
+    "title": "BBA Paper Browser",
+    "access_password": ""
   },
   "paper_databases": {
     "general": {
@@ -21,4 +22,3 @@
     }
   }
 }
-

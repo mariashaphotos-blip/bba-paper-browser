@@ -124,6 +124,20 @@ h2 {
   margin: 8px 0 0;
 }
 
+.summary,
+.section-help {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.section-help {
+  background: #f8fbff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+}
+
 .search {
   display: flex;
   gap: 8px;
@@ -226,6 +240,21 @@ th {
   display: inline-flex;
   font-size: 12px;
   padding: 4px 8px;
+}
+
+.copy-chip {
+  align-items: center;
+  gap: 6px;
+}
+
+.copy-btn {
+  background: #fff;
+  border: 1px solid #b7c6e8;
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 11px;
+  min-height: 0;
+  padding: 2px 7px;
 }
 
 .empty {
