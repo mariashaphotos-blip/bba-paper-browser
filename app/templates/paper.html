@@ -91,19 +91,47 @@
   </article>
 
   <article class="card">
-    <h2>Metric Snapshots</h2>
+    <div class="section-title-row">
+      <h2>Metric Snapshots</h2>
+      <span class="count-badge">{{ metrics|length }} recorded</span>
+    </div>
+    <p class="section-help">
+      Time-stamped indicators collected for this paper, journal, or author.
+    </p>
+    <div class="metric-grid">
     {% for item in metrics %}
-      <div class="stack-item">
-        <strong>{{ item.metric_name }}</strong>
-        <div class="muted small">
-          {{ item.numeric_value or item.text_value or item.retrieval_status }}
-          · {{ item.source_name }}
-          {% if item.metric_year %} · {{ item.metric_year }}{% endif %}
+      <div class="metric-card">
+        <div class="metric-card-top">
+          <span class="metric-type">{{ item.entity_type }}</span>
+          <span class="metric-source">{{ item.source_name }}</span>
         </div>
-      </div>
+        <strong class="metric-name">{{ item.metric_name|replace("_", " ")|title }}</strong>
+        <div class="metric-value">
+          {% if item.numeric_value is not none %}
+            {{ item.numeric_value }}
+          {% elif item.text_value %}
+            {{ item.text_value }}
+          {% else %}
+            {{ item.retrieval_status|replace("_", " ")|title }}
+          {% endif %}
+        </div>
+        <div class="metric-meta">
+          <span class="status-dot status-{{ item.retrieval_status|replace("_", "-") }}"></span>
+          <span>{{ item.retrieval_status|replace("_", " ")|title }}</span>
+          {% if item.metric_year %}<span>· {{ item.metric_year }}</span>{% endif %}
+          {% if item.subject_category %}<span>· {{ item.subject_category }}</span>{% endif %}
+        </div>
+        {% if item.measured_at %}
+          <div class="muted small">Measured {{ item.measured_at }}</div>
+        {% endif %}
+        {% if item.source_url %}
+          <a class="metric-link" href="{{ item.source_url }}" target="_blank" rel="noreferrer">Open source</a>
+        {% endif %}
+        </div>
     {% else %}
       <p class="muted">No metrics recorded.</p>
     {% endfor %}
+    </div>
   </article>
 </section>
 
