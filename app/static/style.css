@@ -356,6 +356,11 @@ th {
   padding: 14px;
 }
 
+.artifact-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .artifact-heading {
   align-items: center;
   display: flex;
@@ -544,9 +549,24 @@ summary {
   .artifact {
     align-items: stretch;
     flex-direction: column;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .artifact-body,
+  .artifact-heading,
+  .artifact-heading strong,
+  .artifact .muted {
+    max-width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
 
   .artifact .button {
+    align-self: stretch;
+    display: block;
+    text-align: center;
     width: 100%;
   }
 
