@@ -228,6 +228,156 @@ def retrieve_chat_context(question: str, selected_source: str) -> list[dict[str,
     return results[:10]
 
 
+def aggregate_dimension(question: str) -> str | None:
+    normalized = question.strip().lower()
+    if not normalized:
+        return None
+
+    asks_for_count = any(
+        phrase in normalized
+        for phrase in [
+            "最多",
+            "多少",
+            "数量",
+            "统计",
+            "排名",
+            "分布",
+            "most",
+            "count",
+            "number",
+            "how many",
+            "ranking",
+            "distribution",
+        ]
+    )
+    if not asks_for_count:
+        return None
+
+    if any(term in normalized for term in ["期刊", "journal"]):
+        return "journal"
+    if any(term in normalized for term in ["年份", "年", "year"]):
+        return "year"
+    if any(term in normalized for term in ["数据源", "数据库", "组学", "source", "database", "omics"]):
+        return "source"
+    if any(term in normalized for term in ["文章类型", "论文类型", "类型", "article type", "type"]):
+        return "article_type"
+    if any(term in normalized for term in ["开放获取", "开源", "oa", "open access"]):
+        return "open_access"
+    return None
+
+
+def _label_for_aggregate(value: object, dimension: str) -> str:
+    if dimension == "open_access":
+        return "Open access" if value in {1, True, "1", "true", "True"} else "Not open access / unknown"
+    if value is None or value == "":
+        return "Unknown"
+    return str(value)
+
+
+def aggregate_chat_answer(question: str, selected_source: str) -> dict[str, object] | None:
+    dimension = aggregate_dimension(question)
+    if not dimension:
+        return None
+
+    query_by_dimension = {
+        "journal": """
+            select coalesce(nullif(journal_name, ''), 'Unknown') as label, count(*) as paper_count
+            from papers
+            group by coalesce(nullif(journal_name, ''), 'Unknown')
+            order by paper_count desc, label
+            limit 10
+        """,
+        "year": """
+            select coalesce(cast(publication_year as char), 'Unknown') as label, count(*) as paper_count
+            from papers
+            group by publication_year
+            order by paper_count desc, label desc
+            limit 10
+        """,
+        "article_type": """
+            select coalesce(nullif(article_type, ''), 'Unknown') as label, count(*) as paper_count
+            from papers
+            group by coalesce(nullif(article_type, ''), 'Unknown')
+            order by paper_count desc, label
+            limit 10
+        """,
+        "open_access": """
+            select is_open_access as label, count(*) as paper_count
+            from papers
+            group by is_open_access
+            order by paper_count desc
+            limit 10
+        """,
+    }
+
+    counts: dict[str, dict[str, object]] = {}
+    source_counts: list[dict[str, object]] = []
+    selected_sources = context_sources(selected_source)
+
+    if dimension == "source":
+        for source in selected_sources:
+            try:
+                row = fetch_one(source, "select count(*) as paper_count from papers")
+            except Exception:
+                continue
+            source_counts.append(
+                {
+                    "source": source,
+                    "paper_count": int(row.get("paper_count") or 0) if row else 0,
+                }
+            )
+        source_counts.sort(key=lambda item: (-int(item["paper_count"]), str(item["source"])))
+        results = source_counts
+    else:
+        for source in selected_sources:
+            try:
+                rows = fetch_all(source, query_by_dimension[dimension])
+            except Exception:
+                continue
+            for row in rows:
+                label = _label_for_aggregate(row.get("label"), dimension)
+                paper_count = int(row.get("paper_count") or 0)
+                bucket = counts.setdefault(label, {"label": label, "paper_count": 0, "sources": {}})
+                bucket["paper_count"] = int(bucket["paper_count"]) + paper_count
+                bucket_sources = bucket["sources"]
+                if isinstance(bucket_sources, dict):
+                    bucket_sources[source] = int(bucket_sources.get(source, 0)) + paper_count
+        results = sorted(counts.values(), key=lambda item: (-int(item["paper_count"]), str(item["label"])))[:10]
+
+    if not results:
+        return refusal_payload(question, "No aggregate data could be computed from the selected database.")
+
+    top = results[0]
+    dimension_labels = {
+        "journal": "journal",
+        "year": "publication year",
+        "source": "data source",
+        "article_type": "article type",
+        "open_access": "open-access status",
+    }
+    top_name = top.get("source") if dimension == "source" else top.get("label")
+    answer_text = (
+        f"The top {dimension_labels[dimension]} is {top_name}, "
+        f"with {top.get('paper_count')} stored papers in the selected scope."
+    )
+    return {
+        "status": "answered",
+        "answer_type": "aggregate_statistic",
+        "question": question,
+        "answer": answer_text,
+        "metric": "paper_count",
+        "dimension": dimension,
+        "scope": selected_source,
+        "top_result": top,
+        "results": results,
+        "used_sources": selected_sources,
+        "limitations": [
+            "This is computed from papers currently stored in the BBA paper databases.",
+            "It does not imply journal quality or global publication volume.",
+        ],
+    }
+
+
 def build_context_text(context: list[dict[str, object]]) -> str:
     blocks: list[str] = []
     for index, item in enumerate(context, 1):
@@ -635,14 +785,18 @@ def chat(request: Request, question: str = "", source: str = "all"):
     formatted_answer = ""
 
     if question.strip():
-        context = retrieve_chat_context(question, source)
-        if not context:
-            answer = refusal_payload(
-                question,
-                "No matching stored paper content was found. The chat is restricted to existing database content.",
-            )
+        answer = aggregate_chat_answer(question, source)
+        if answer:
+            context = []
         else:
-            answer = call_deepseek(question, context)
+            context = retrieve_chat_context(question, source)
+            if not context:
+                answer = refusal_payload(
+                    question,
+                    "No matching stored paper content was found. The chat is restricted to existing database content.",
+                )
+            else:
+                answer = call_deepseek(question, context)
         formatted_answer = json.dumps(answer, ensure_ascii=False, indent=2)
 
     return templates.TemplateResponse(
