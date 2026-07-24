@@ -17,6 +17,13 @@
   </div>
 
   <form class="chat-form" method="get" action="/chat">
+    <div class="example-prompts" aria-label="Example questions">
+      <span>Try asking:</span>
+      <a href="/chat?source={{ current_source }}&question={{ 'Which journal has the most papers?'|urlencode }}">Which journal has the most papers?</a>
+      <a href="/chat?source={{ current_source }}&question={{ 'How many papers are there by year?'|urlencode }}">How many papers are there by year?</a>
+      <a href="/chat?source={{ current_source }}&question={{ 'What papers mention transcriptomics?'|urlencode }}">What papers mention transcriptomics?</a>
+      <a href="/chat?source={{ current_source }}&question={{ 'How many open-access papers are stored?'|urlencode }}">How many open-access papers are stored?</a>
+    </div>
     <label>
       Search scope
       <select name="source">

@@ -10,13 +10,14 @@
   <header class="topbar">
     <div>
       <a class="brand" href="/?source={{ current_source }}">BBA Paper Browser</a>
-      <p class="subtitle">Read-only access to structured paper data and downloadable artifacts.</p>
+      <p class="subtitle">Browse collected omics papers, check metadata, open PDFs/XML, and inspect supplementary files.</p>
     </div>
     <nav class="source-tabs" aria-label="Data source">
       {% for key, cfg in sources.items() %}
-        <a class="{% if key == current_source %}active{% endif %}" href="/?source={{ key }}">{{ cfg.label }}</a>
+        <a class="{% if request.url.path == '/' and key == current_source %}active{% endif %}" href="/?source={{ key }}">{{ cfg.label }}</a>
       {% endfor %}
       <a class="{% if request.url.path == '/chat' %}active{% endif %}" href="/chat">AI Chat</a>
+      <a class="{% if request.url.path == '/about' %}active{% endif %}" href="/about?source={{ current_source }}">Help</a>
     </nav>
   </header>
   <main class="page">

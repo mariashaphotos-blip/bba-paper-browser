@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h1>How to use this browser</h1>
+      <p>This read-only site helps you inspect the stored BBA paper databases and open the files attached to each paper.</p>
+    </div>
+  </div>
+
+  <div class="help-grid">
+    <article class="help-card">
+      <h2>What you can do</h2>
+      <ul>
+        <li>Browse papers across general, metabolomics, proteomics, and transcriptomics databases.</li>
+        <li>Search by title, journal, DOI, PMID, or PMCID.</li>
+        <li>Open paper details, identifiers, authors, metrics, and stored text sections.</li>
+        <li>Download or open available PDF, XML, and supplementary files.</li>
+      </ul>
+    </article>
+
+    <article class="help-card">
+      <h2>File types</h2>
+      <dl>
+        <dt>PDF</dt>
+        <dd>Human-readable paper file. Some entries open an official PubMed Central PDF source.</dd>
+        <dt>XML</dt>
+        <dd>Machine-readable full text, useful for parsing sections and extracting structured content.</dd>
+        <dt>ZIP / spreadsheets</dt>
+        <dd>Supplementary files attached to the paper, often containing tables, figures, or source data.</dd>
+      </dl>
+    </article>
+
+    <article class="help-card">
+      <h2>Metric snapshots</h2>
+      <p>Metric snapshots are time-stamped records of external indicators, such as citation count, journal score, quartile, or author index.</p>
+      <p>They record the value, source, and retrieval status. They are not the paper text itself.</p>
+    </article>
+
+    <article class="help-card">
+      <h2>AI Chat limits</h2>
+      <p>The chat is restricted to stored database content. It should refuse when the database does not contain enough evidence.</p>
+      <p>It can answer simple retrieval and aggregate questions, but it is not a complete scientific reviewer.</p>
+    </article>
+  </div>
+</section>
+{% endblock %}

@@ -46,33 +46,41 @@
 <section class="card">
   <h2>Downloads</h2>
   <p class="section-help">
-    XML is structured full text for machine parsing. ZIP and spreadsheet files are supplementary materials and may contain tables, figures, or source data.
+    Paper files are for reading or machine parsing. Supplementary files may contain tables, figures, or source data attached to the paper.
   </p>
-  <div class="artifact-list">
-    {% for item in artifacts %}
-      <div class="artifact">
-        <div class="artifact-body">
-          <div class="artifact-heading">
-            <strong>{{ item.display_name }}</strong>
-            <span class="pill">{{ item.badge }}</span>
-          </div>
-          <div class="muted small">
-            {{ item.description }}
-            {% if item.size_bytes %} · {{ "%.2f"|format(item.size_bytes / 1024 / 1024) }} MB{% endif %}
-          </div>
-          <div class="muted small">
-            Original: {{ item.file_name or item.source_format or "source link" }}
-          </div>
-          {% if item.sha256 %}
-            <div class="hash">{{ item.sha256 }}</div>
-          {% endif %}
-        </div>
-        <a class="button" href="{{ item.download_href }}" {% if item.is_virtual %}target="_blank" rel="noreferrer"{% endif %}>{{ item.download_label }}</a>
+  {% for group in artifact_groups %}
+    <div class="artifact-group">
+      <div class="artifact-group-head">
+        <h3>{{ group.label }}</h3>
+        <span>{{ group.description }}</span>
       </div>
-    {% else %}
-      <p class="muted">No downloadable artifacts recorded.</p>
-    {% endfor %}
-  </div>
+      <div class="artifact-list">
+        {% for item in group.items %}
+          <div class="artifact">
+            <div class="artifact-body">
+              <div class="artifact-heading">
+                <strong>{{ item.display_name }}</strong>
+                <span class="pill">{{ item.badge }}</span>
+              </div>
+              <div class="muted small">
+                {{ item.description }}
+                {% if item.size_bytes %} · {{ "%.2f"|format(item.size_bytes / 1024 / 1024) }} MB{% endif %}
+              </div>
+              <div class="muted small">
+                Original: {{ item.file_name or item.source_format or "source link" }}
+              </div>
+              {% if item.sha256 %}
+                <div class="hash">{{ item.sha256 }}</div>
+              {% endif %}
+            </div>
+            <a class="{{ item.button_class or 'button' }}" href="{{ item.download_href }}" {% if item.is_virtual %}target="_blank" rel="noreferrer"{% endif %}>{{ item.download_label }}</a>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% else %}
+    <p class="muted">No downloadable artifacts recorded.</p>
+  {% endfor %}
 </section>
 
 <section class="grid">
@@ -96,41 +104,41 @@
       <span class="count-badge">{{ metrics|length }} recorded</span>
     </div>
     <p class="section-help">
-      Time-stamped indicators collected for this paper, journal, or author.
+      Time-stamped indicators collected for this paper, journal, or author. They show what was retrieved, from which source, and when.
     </p>
     <div class="metric-grid">
-    {% for item in metrics %}
-      <div class="metric-card">
-        <div class="metric-card-top">
-          <span class="metric-type">{{ item.entity_type }}</span>
-          <span class="metric-source">{{ item.source_name }}</span>
-        </div>
-        <strong class="metric-name">{{ item.metric_name|replace("_", " ")|title }}</strong>
-        <div class="metric-value">
-          {% if item.numeric_value is not none %}
-            {{ item.numeric_value }}
-          {% elif item.text_value %}
-            {{ item.text_value }}
-          {% else %}
-            {{ item.retrieval_status|replace("_", " ")|title }}
+      {% for item in metrics %}
+        <div class="metric-card">
+          <div class="metric-card-top">
+            <span class="metric-type">{{ item.entity_type }}</span>
+            <span class="metric-source">{{ item.source_name }}</span>
+          </div>
+          <strong class="metric-name" title="Metric snapshot: a time-stamped record such as citation count, journal score, quartile, or author index.">{{ item.metric_name|replace("_", " ")|title }}</strong>
+          <div class="metric-value">
+            {% if item.numeric_value is not none %}
+              {{ item.numeric_value }}
+            {% elif item.text_value %}
+              {{ item.text_value }}
+            {% else %}
+              {{ item.retrieval_status|replace("_", " ")|title }}
+            {% endif %}
+          </div>
+          <div class="metric-meta">
+            <span class="status-dot status-{{ item.retrieval_status|replace("_", "-") }}"></span>
+            <span>{{ item.retrieval_status|replace("_", " ")|title }}</span>
+            {% if item.metric_year %}<span>· {{ item.metric_year }}</span>{% endif %}
+            {% if item.subject_category %}<span>· {{ item.subject_category }}</span>{% endif %}
+          </div>
+          {% if item.measured_at %}
+            <div class="muted small">Measured {{ item.measured_at }}</div>
+          {% endif %}
+          {% if item.source_url %}
+            <a class="metric-link" href="{{ item.source_url }}" target="_blank" rel="noreferrer">Open source</a>
           {% endif %}
         </div>
-        <div class="metric-meta">
-          <span class="status-dot status-{{ item.retrieval_status|replace("_", "-") }}"></span>
-          <span>{{ item.retrieval_status|replace("_", " ")|title }}</span>
-          {% if item.metric_year %}<span>· {{ item.metric_year }}</span>{% endif %}
-          {% if item.subject_category %}<span>· {{ item.subject_category }}</span>{% endif %}
-        </div>
-        {% if item.measured_at %}
-          <div class="muted small">Measured {{ item.measured_at }}</div>
-        {% endif %}
-        {% if item.source_url %}
-          <a class="metric-link" href="{{ item.source_url }}" target="_blank" rel="noreferrer">Open source</a>
-        {% endif %}
-        </div>
-    {% else %}
-      <p class="muted">No metrics recorded.</p>
-    {% endfor %}
+      {% else %}
+        <p class="muted">No metrics recorded.</p>
+      {% endfor %}
     </div>
   </article>
 </section>

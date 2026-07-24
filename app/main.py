@@ -127,6 +127,27 @@ def pmc_pdf_url(pmcid: str) -> str:
     return f"https://pmc.ncbi.nlm.nih.gov/articles/{cleaned}/pdf/"
 
 
+def artifact_group(item: dict[str, object]) -> str:
+    badge = str(item.get("badge") or "")
+    if badge in {"PDF paper", "XML full text"}:
+        return "Paper files"
+    return "Supplementary files"
+
+
+def grouped_artifacts(artifacts: list[dict[str, object]]) -> list[dict[str, object]]:
+    group_labels = ["Paper files", "Supplementary files"]
+    descriptions = {
+        "Paper files": "Human-readable PDF and machine-readable XML full text.",
+        "Supplementary files": "Attached ZIP, spreadsheet, CSV, TSV, or other source-data files.",
+    }
+    groups: list[dict[str, object]] = []
+    for label in group_labels:
+        items = [item for item in artifacts if artifact_group(item) == label]
+        if items:
+            groups.append({"label": label, "description": descriptions[label], "items": items})
+    return groups
+
+
 def match_label(paper: dict[str, object], q: str, field: str, search_fields: dict[str, str]) -> str:
     if not q.strip():
         return ""
@@ -721,6 +742,7 @@ def paper_detail(request: Request, paper_id: str, source: str = "general", retur
         artifact["description"] = description
         artifact["download_label"] = "Download PDF" if badge == "PDF paper" else ("Download file" if artifact.get("uri") else "Open source")
         artifact["download_href"] = f"/artifacts/{artifact['id']}/download?source={source}"
+        artifact["button_class"] = "button"
 
     has_pdf_artifact = any(
         artifact_kind(
@@ -744,7 +766,8 @@ def paper_detail(request: Request, paper_id: str, source: str = "general", retur
                 "source_format": "pdf",
                 "source_url": pmc_pdf_url(pmcid),
                 "download_href": pmc_pdf_url(pmcid),
-                "download_label": "Download PDF",
+                "download_label": "Open PDF source",
+                "button_class": "button secondary-button",
                 "size_bytes": None,
                 "sha256": None,
                 "is_virtual": True,
@@ -787,6 +810,7 @@ def paper_detail(request: Request, paper_id: str, source: str = "general", retur
             "authors": authors,
             "versions": versions,
             "artifacts": artifacts,
+            "artifact_groups": grouped_artifacts(artifacts),
             "metrics": metrics,
             "sections": sections,
         },
@@ -824,6 +848,20 @@ def download_artifact(artifact_id: str, source: str = "general"):
         return RedirectResponse(str(artifact["source_url"]))
 
     raise HTTPException(status_code=404, detail="No downloadable file location")
+
+
+@app.get("/about")
+def about(request: Request, source: str = "general"):
+    if source not in sources():
+        source = "general"
+    return templates.TemplateResponse(
+        "about.html",
+        {
+            "request": request,
+            "sources": sources(),
+            "current_source": source,
+        },
+    )
 
 
 @app.get("/chat")

@@ -195,6 +195,12 @@ button,
   padding: 8px 14px;
 }
 
+.secondary-button {
+  background: #eef4ff;
+  border: 1px solid #b7c6e8;
+  color: var(--accent);
+}
+
 .table-wrap {
   overflow-x: auto;
 }
@@ -323,6 +329,71 @@ th {
 
 .card {
   padding: 20px;
+}
+
+.help-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1fr 1fr;
+  padding: 20px;
+}
+
+.help-card {
+  background: #fbfcfe;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px;
+}
+
+.help-card ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.help-card li {
+  margin: 8px 0;
+}
+
+.help-card dl {
+  margin: 0;
+}
+
+.help-card dt {
+  font-weight: 750;
+  margin-top: 12px;
+}
+
+.help-card dt:first-child {
+  margin-top: 0;
+}
+
+.help-card dd {
+  color: var(--muted);
+  margin: 4px 0 0;
+}
+
+.example-prompts {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.example-prompts span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  margin-right: 4px;
+}
+
+.example-prompts a {
+  background: #f8fbff;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  padding: 7px 10px;
 }
 
 .chips {
@@ -475,6 +546,33 @@ th {
   gap: 12px;
 }
 
+.artifact-group {
+  margin-top: 16px;
+}
+
+.artifact-group:first-of-type {
+  margin-top: 0;
+}
+
+.artifact-group-head {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.artifact-group-head h3 {
+  font-size: 15px;
+  margin: 0;
+}
+
+.artifact-group-head span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .artifact {
   align-items: center;
   border: 1px solid var(--line);
@@ -541,6 +639,10 @@ summary {
   }
 
   .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .help-grid {
     grid-template-columns: 1fr;
   }
 
