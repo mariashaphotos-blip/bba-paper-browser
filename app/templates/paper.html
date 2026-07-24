@@ -67,7 +67,7 @@
             <div class="hash">{{ item.sha256 }}</div>
           {% endif %}
         </div>
-        <a class="button" href="/artifacts/{{ item.id }}/download?source={{ current_source }}">{{ item.download_label }}</a>
+        <a class="button" href="{{ item.download_href }}" {% if item.is_virtual %}target="_blank" rel="noreferrer"{% endif %}>{{ item.download_label }}</a>
       </div>
     {% else %}
       <p class="muted">No downloadable artifacts recorded.</p>

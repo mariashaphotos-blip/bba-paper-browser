@@ -109,6 +109,24 @@ def short_file_tags(raw_tags: object) -> str:
     return " + ".join(labels[:4])
 
 
+def identifier_value(identifiers: list[dict[str, object]], identifier_type: str) -> str:
+    expected = identifier_type.lower()
+    for identifier in identifiers:
+        raw_type = str(identifier.get("identifier_type") or "").lower()
+        if raw_type == expected:
+            return str(identifier.get("identifier_value_raw") or "").strip()
+    return ""
+
+
+def pmc_pdf_url(pmcid: str) -> str:
+    cleaned = pmcid.strip()
+    if not cleaned:
+        return ""
+    if not cleaned.upper().startswith("PMC"):
+        cleaned = f"PMC{cleaned}"
+    return f"https://pmc.ncbi.nlm.nih.gov/articles/{cleaned}/pdf/"
+
+
 def match_label(paper: dict[str, object], q: str, field: str, search_fields: dict[str, str]) -> str:
     if not q.strip():
         return ""
@@ -701,7 +719,38 @@ def paper_detail(request: Request, paper_id: str, source: str = "general", retur
         artifact["display_name"] = title
         artifact["badge"] = badge
         artifact["description"] = description
-        artifact["download_label"] = "Download file" if artifact.get("uri") else "Open source"
+        artifact["download_label"] = "Download PDF" if badge == "PDF paper" else ("Download file" if artifact.get("uri") else "Open source")
+        artifact["download_href"] = f"/artifacts/{artifact['id']}/download?source={source}"
+
+    has_pdf_artifact = any(
+        artifact_kind(
+            artifact.get("artifact_type"),
+            artifact.get("source_format"),
+            artifact.get("file_name"),
+        )[1]
+        == "PDF paper"
+        for artifact in artifacts
+    )
+    pmcid = identifier_value(identifiers, "pmcid")
+    if pmcid and not has_pdf_artifact:
+        artifacts.insert(
+            0,
+            {
+                "id": f"pmc-pdf-{pmcid}",
+                "display_name": "Paper PDF",
+                "badge": "PDF paper",
+                "description": "Human-readable full-text PDF from PubMed Central",
+                "file_name": f"{pmcid}.pdf",
+                "source_format": "pdf",
+                "source_url": pmc_pdf_url(pmcid),
+                "download_href": pmc_pdf_url(pmcid),
+                "download_label": "Download PDF",
+                "size_bytes": None,
+                "sha256": None,
+                "is_virtual": True,
+            },
+        )
+    artifacts.sort(key=lambda item: 0 if item.get("badge") == "PDF paper" else 1)
     metrics = fetch_all(
         source,
         """
